@@ -70,9 +70,11 @@ def create_gtfs_update_hub(
             raise ValueError("Maximum Scheduled Trips must be a whole number")
         max_scheduled_arrivals = int(max_scheduled_arrivals)
     # if the value is 0, it is likely user input errors due to a bug in config flow UI, so coerce it to the default
-    for value in static_timedelta.values():
-        if value == timedelta(seconds=0):
-            value = timedelta(hours=CONF_STATIC_SOURCES_UPDATE_FREQUENCY_DEFAULT)
+    for uri, delta in static_timedelta.items():
+        if delta <= timedelta(0):
+            static_timedelta[uri] = timedelta(
+                hours=CONF_STATIC_SOURCES_UPDATE_FREQUENCY_DEFAULT
+            )
     # There is a bug in the integer version of this passed to the hub which shares the budget
     # across all stops. To get around this, convert the number to the Mapping version.
     if max_scheduled_arrivals > 0:

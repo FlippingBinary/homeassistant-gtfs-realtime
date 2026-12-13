@@ -1,16 +1,19 @@
 """Test component setup."""
 
 from datetime import timedelta
+from typing import cast
 from unittest.mock import AsyncMock, patch
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.gtfs_realtime import create_gtfs_update_hub
 from custom_components.gtfs_realtime.const import (
     CONF_GTFS_STATIC_DATA,
     CONF_STATIC_SOURCES_UPDATE_FREQUENCY,
     CONF_STATIC_SOURCES_UPDATE_FREQUENCY_DEFAULT,
+    CONF_URL_ENDPOINTS,
     DOMAIN,
     GENERATE_ARRIVAL_BOARD,
 )
@@ -72,6 +75,27 @@ async def test_migrate_from_v1(
         assert timedelta(**timedelta_dict) == timedelta(
             hours=CONF_STATIC_SOURCES_UPDATE_FREQUENCY_DEFAULT
         )
+
+
+async def test_zero_static_interval_coerced_to_default(hass: HomeAssistant) -> None:
+    """A zero static update interval must fall back to the default, not stay zero."""
+    config = {
+        CONF_URL_ENDPOINTS: ["https://example.com/feed.pb"],
+        CONF_GTFS_STATIC_DATA: [
+            "https://example.com/gtfs1.zip",
+            "https://example.com/gtfs2.zip",
+        ],
+        CONF_STATIC_SOURCES_UPDATE_FREQUENCY: {
+            "https://example.com/gtfs1.zip": {},  # empty duration from the UI
+            "https://example.com/gtfs2.zip": {"days": 10},
+        },
+    }
+    coordinator = create_gtfs_update_hub(hass, config)
+    static_timedelta = cast(dict[str, timedelta], coordinator.static_timedelta)
+    assert static_timedelta["https://example.com/gtfs1.zip"] == timedelta(
+        hours=CONF_STATIC_SOURCES_UPDATE_FREQUENCY_DEFAULT
+    )
+    assert static_timedelta["https://example.com/gtfs2.zip"] == timedelta(days=10)
 
 
 async def test_call_card_creator(
